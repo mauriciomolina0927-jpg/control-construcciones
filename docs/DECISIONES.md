@@ -18,7 +18,7 @@ Cada decisión con fecha, qué se decidió y por qué. Las más recientes arriba
 | 2026-10-21 | Registrar la venta pasa la casa a "Vendida"; cada abono dice de dónde vino (comprador, crédito, subsidio, cesantías) y a qué socio le llegó; una devolución al comprador es un abono negativo | Así sale "lo que nos debemos" sin pasos extra |
 | 2026-10-21 | Lista fija de 12 categorías de gasto; cada una define si el gasto es de lote, obra o venta, así quien registra no tiene que elegir el tipo | Un campo menos para el papá y la liquidación no depende de que alguien acierte el tipo |
 | 2026-10-21 | La foto del soporte se comprime en el celular (lado mayor 1.600 px, JPEG) y viaja con el formulario; el servidor revisa por contenido que sea foto o PDF, calcula su huella sha256 y la guarda en almacenamiento privado. Límite 4 MB | Vercel no recibe más de 4,5 MB por petición; revisar antes de guardar es más seguro que dejar que el celular suba directo |
-| 2026-10-21 | "Registrar el correcto" anula el gasto equivocado en la misma operación y lo enlaza; cada gasto se corrige una sola vez | Nunca quedan contados los dos, ni ninguno |
+| 2026-10-21 | "Registrar el correcto" anula el gasto equivocado en la misma operación y lo enlaza; cada gasto se corrige una sola vez (desde 2026-12-16 se hace con el botón Editar) | Nunca quedan contados los dos, ni ninguno |
 | 2026-10-21 | Stack aprobado en la Fase 2: Next.js (PWA) + Supabase + Vercel, cuentas a nombre de Mauricio | Poco mantenimiento, permisos en la base de datos, costo bajo |
 | 2026-10-21 | Una sola base de datos en Supabase (proyecto `control-construcciones-prueba`, us-east-1) que es la real; sin proyecto de producción separado. Mitigación: migraciones probadas en CI sobre una base temporal, datos ficticios en una organización "Demo" aislada por permisos, copia semanal a Google Drive | Decisión de Mauricio; el plan gratuito permite 2 proyectos y uno lo usa `finanzas-hogar` |
 | 2026-10-21 | Inicio de sesión: enlace al correo la primera vez en cada celular, luego PIN de 4 dígitos (cifrado en servidor, bloqueo a los 5 intentos, se pide al abrir, tras 15 min sin uso y para aprobar liquidaciones; cierre remoto de sesión) | Fácil para el papá y el socio, con protecciones porque un PIN de 4 dígitos solo es débil |
@@ -45,3 +45,9 @@ Cada decisión con fecha, qué se decidió y por qué. Las más recientes arriba
 - Nada se borra: el gasto queda anulado (con quién y por qué en el motivo) o la sugerencia descartada; todo queda en `audit_log`. Casas liquidadas no se tocan.
 - Corregir = anular el malo y mandar el correcto como gasto nuevo.
 - Lectores: textos con Groq gratis → Gemini → reglas fijas; fotos con Gemini.
+
+## 2026-12-16 · Control y finanzas primero, con un diseño más elaborado
+- Mauricio: la app es de control y finanzas, no de ventas. Lo de ventas y cobros queda para después.
+- "Todos podemos editar": Mauricio, Miguel y Jesús pueden editar gastos. Jesús pasa de solo consulta a socio que registra.
+- Editar un gasto es un solo paso (`correct_expense`). Por dentro se registra la versión corregida y se anula la anterior (regla de no cambiar montos intacta). El cambio guarda el motivo (`correction_note`), conserva el recibo y se puede deshacer con otra corrección hacia los valores anteriores. La ficha muestra el historial con quién cambió qué.
+- Diseño inspirado en Roseland: tarjetas con anillo y sombra suave en lugar de borde, cifras en peso 600, tarjeta negra con la utilidad esperada y una barra (invertido / utilidad), íconos de color por categoría, gastos agrupados por día, aviso con Deshacer, botón + naranja. Montos siempre completos.

@@ -97,6 +97,97 @@ export async function createExpense(_: ExpenseFormState, form: FormData): Promis
 
 export type ActionState = { error?: string; ok?: string };
 
+/** Reads and checks the fields every expense form shares. */
+function readExpenseFields(form: FormData) {
+  const amount = parsePesos(String(form.get("amount") ?? ""));
+  const spentOn = String(form.get("spent_on") ?? "");
+  const houseId = String(form.get("house_id") ?? "");
+  const category = String(form.get("category") ?? "");
+  const kind = kindOf(category);
+  const paidBy = String(form.get("paid_by") ?? "");
+  const supplier = String(form.get("supplier") ?? "").trim();
+  const description = String(form.get("description") ?? "").trim();
+  if (!amount || amount <= 0n) return { error: "Escribe el valor en pesos, sin centavos." } as const;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn) || spentOn > bogotaToday()) return { error: "Revisa la fecha." } as const;
+  if (!houseId) return { error: "Elige a qué casa va el gasto." } as const;
+  if (!kind) return { error: "Elige la categoría." } as const;
+  if (!paidBy) return { error: "Elige quién pagó." } as const;
+  return { amount, spentOn, houseId, category, kind, paidBy, supplier, description } as const;
+}
+
+function correctionError(message: string | undefined): string {
+  if (message?.includes("settled")) return "Esa casa ya está liquidada y no acepta cambios.";
+  if (message?.includes("only an active expense")) return "Este gasto ya fue cambiado o anulado. Abre la versión actual.";
+  return "No pudimos guardar el cambio. Intenta de nuevo.";
+}
+
+/**
+ * Edits an expense in one step. Underneath, the database registers the corrected copy and voids the
+ * old one, so nothing is lost and the change can be undone.
+ */
+export async function correctExpense(_: ActionState, form: FormData): Promise<ActionState> {
+  const id = String(form.get("id") ?? "");
+  const note = String(form.get("note") ?? "").trim().slice(0, 300);
+  const fields = readExpenseFields(form);
+  if ("error" in fields) return { error: fields.error };
+
+  const ctx = await requireWriter();
+  if (!ctx) return { error: "Tu usuario solo puede consultar." };
+  const { supabase } = ctx;
+  if (!(await housePartnerIds(supabase, fields.houseId)).includes(fields.paidBy)) {
+    return { error: "Quien pagó debe ser socio de esa casa." };
+  }
+
+  const { data: newId, error } = await supabase.rpc("correct_expense", {
+    p_expense_id: id,
+    p_amount: Number(fields.amount),
+    p_spent_on: fields.spentOn,
+    p_house_id: fields.houseId,
+    p_kind: fields.kind,
+    p_category: fields.category,
+    p_paid_by: fields.paidBy,
+    p_supplier: fields.supplier,
+    p_description: fields.description,
+    p_note: note,
+  });
+  if (error || !newId) return { error: correctionError(error?.message) };
+
+  revalidatePath("/", "layout");
+  redirect(`/dinero/${newId}?aviso=corregido`);
+}
+
+/** Undoes the last change of an expense: one more correction back to the values it had before. */
+export async function undoCorrection(form: FormData): Promise<void> {
+  const id = String(form.get("id") ?? "");
+  const ctx = await requireWriter();
+  if (!ctx) return;
+  const { supabase } = ctx;
+
+  const { data: current } = await supabase.from("expenses").select("replaces_id").eq("id", id).maybeSingle();
+  if (!current?.replaces_id) redirect(`/dinero/${id}`);
+  const { data: before } = await supabase
+    .from("expenses")
+    .select("amount, spent_on, house_id, kind, category, paid_by_partner_id, supplier_name, description")
+    .eq("id", current.replaces_id)
+    .maybeSingle();
+  if (!before) redirect(`/dinero/${id}`);
+
+  const { data: newId, error } = await supabase.rpc("correct_expense", {
+    p_expense_id: id,
+    p_amount: before.amount,
+    p_spent_on: before.spent_on,
+    p_house_id: before.house_id,
+    p_kind: before.kind,
+    p_category: before.category,
+    p_paid_by: before.paid_by_partner_id,
+    p_supplier: before.supplier_name ?? "",
+    p_description: before.description ?? "",
+    p_note: "Se deshizo el cambio anterior",
+  });
+  revalidatePath("/", "layout");
+  redirect(error || !newId ? `/dinero/${id}?aviso=no-deshecho` : `/dinero/${newId}?aviso=deshecho`);
+}
+
 export async function voidExpense(_: ActionState, form: FormData): Promise<ActionState> {
   const id = String(form.get("id") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
@@ -113,10 +204,8 @@ export async function voidExpense(_: ActionState, form: FormData): Promise<Actio
     .select("house_id");
   if (error || !data?.length) return { error: "No pudimos anular el gasto." };
 
-  revalidatePath("/dinero");
-  revalidatePath(`/dinero/${id}`);
-  revalidatePath(`/casas/${data[0]!.house_id}`);
-  return { ok: "Gasto anulado." };
+  revalidatePath("/", "layout");
+  redirect(`/dinero/${id}?aviso=anulado`);
 }
 
 export async function addReceipt(_: ActionState, form: FormData): Promise<ActionState> {
