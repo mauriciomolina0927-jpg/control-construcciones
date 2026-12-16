@@ -21,13 +21,13 @@ function useActive() {
 export function TopNav() {
   const active = useActive();
   return (
-    <nav aria-label="Menú principal" className="flex gap-0.5 rounded-full border border-line bg-white p-1">
+    <nav aria-label="Menú principal" className="flex gap-0.5 rounded-full bg-white p-1 shadow-(--ring)">
       {DESKTOP.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={active(item.href) ? "page" : undefined}
-          className={`rounded-full px-4 py-2 text-sm ${active(item.href) ? "bg-foreground font-medium text-white" : "text-foreground/60"}`}
+          className={`rounded-full px-4 py-2 text-sm font-medium ${active(item.href) ? "bg-foreground text-white" : "text-mute hover:text-foreground"}`}
         >
           {item.label}
         </Link>
@@ -47,9 +47,10 @@ const ICONS: Record<string, ReactNode> = {
   ),
   "/mas": (
     <>
-      <circle cx="5" cy="12" r="1.3" />
-      <circle cx="12" cy="12" r="1.3" />
-      <circle cx="19" cy="12" r="1.3" />
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M16 14c3 0 5 2 5 5" />
     </>
   ),
 };
@@ -61,9 +62,9 @@ export function BottomNav({ canRegister }: { canRegister: boolean }) {
     <Link
       href={href}
       aria-current={active(href) ? "page" : undefined}
-      className={`flex flex-col items-center gap-1 text-[11px] ${active(href) ? "font-medium text-foreground" : "text-foreground/40"}`}
+      className={`flex min-h-11 flex-col items-center justify-center gap-[3px] text-[11px] ${active(href) ? "font-semibold text-foreground" : "font-medium text-[#8a8a86]"}`}
     >
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active(href) ? 2 : 1.7} strokeLinecap="round" strokeLinejoin="round">
         {ICONS[href]}
       </svg>
       {label}
@@ -73,7 +74,7 @@ export function BottomNav({ canRegister }: { canRegister: boolean }) {
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] grid grid-cols-5 items-center rounded-[26px] border border-line bg-white px-2 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.06)] md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 grid grid-cols-5 items-center rounded-[28px] bg-white/85 px-2 py-[7px] shadow-[0_0_0_1px_rgba(17,17,17,0.06),0_12px_32px_-8px_rgba(17,17,17,0.18)] backdrop-blur-xl md:hidden"
     >
       {item("/", "Inicio")}
       {item("/casas", "Casas")}
@@ -81,7 +82,7 @@ export function BottomNav({ canRegister }: { canRegister: boolean }) {
         <Link
           href="/gastos/nuevo"
           aria-label="Registrar"
-          className="flex size-[52px] items-center justify-center justify-self-center rounded-full bg-foreground text-white"
+          className="pulsable flex size-[54px] items-center justify-center justify-self-center rounded-full bg-accent text-white shadow-[0_6px_16px_-4px_rgba(239,90,36,0.55)]"
         >
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <path d="M12 5v14M5 12h14" />
@@ -91,7 +92,7 @@ export function BottomNav({ canRegister }: { canRegister: boolean }) {
         <span />
       )}
       {item("/dinero", "Dinero")}
-      {item("/mas", "Más")}
+      {item("/mas", "Socios")}
     </nav>
   );
 }
